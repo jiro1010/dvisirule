@@ -40,6 +40,8 @@ BEGIN {
 	lastpg = pg;
 }
 END {
-	if (lastpg+1 < npages)
+	# "<=" since the last page has to be emitted too when only the
+	# second-to-last page contains "sitabular"
+	if (lastpg+1 <= npages)
 		pr(lastpg+1, npages);
 }
