@@ -301,7 +301,8 @@
 % \item
 %   Accepts |.dvi|, and searches |.sirule|.
 %   If |.sirule| doesn't exist, exits with an error.
-%   If it exists but the size is zero, then exits with a success.
+%   If it exists but the size is zero, then copies |.dvi| to the output
+%   file as is, and exits with a success.
 % \item
 %   By an AWK script, |dvisirule-pgnum.awk|, splits |.dvi| per page,
 %   dividing those who contains |sitabular| and who doesn't.
@@ -317,7 +318,7 @@
 %   \par
 %   By a binary program |dvisirule-bin|, copies the line instructions
 %   surrounded by the markers to the end of the page, and replaces the
-%   markers and the line instructions at the original position (in the
+%   markers (not the line instructions) at the original position (in the
 %   DVI page) by NOP instruction, to stop other dviwares complain about
 %   the marker.
 % \item
@@ -335,9 +336,10 @@
 %
 % |dvisirule-bin| command parses the output of the AWK script, and copies
 % those SETRULE\slash PUTRULE instructions to the end of the page. The
-% markers and the instructions at the original offset are replaced by NOP
-% instruction, so that other dviwares don't complain about that such as
-% ``Unknown special'' or something. At last, |dvisirule-bin| creates and
+% markers at the original offset are replaced by NOP instruction, so that
+% other dviwares don't complain about that such as ``Unknown special'' or
+% something. The original instructions are kept as they are.
+% At last, |dvisirule-bin| creates and
 % writes a new DVI file.
 %
 % You may be wondering is the AWK script really necessary? Why doesn't
