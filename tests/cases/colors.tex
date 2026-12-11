@@ -1,0 +1,12 @@
+% A2: long color specials (rgb 38 bytes, cmyk 47 bytes)
+\documentclass{article}
+\usepackage[table]{xcolor}
+\usepackage{dvisirule}
+\begin{document}
+\definecolor{A}{rgb}{0.123456,0.234567,0.345678}
+\definecolor{B}{cmyk}{0.111111,0.222222,0.333333,0.444444}
+\rowcolors*{1}{}{gray!30}
+\arrayrulecolor{A}\begin{sitabular}{|c|c|}\hline a&b\\\hline c&d\\\hline\end{sitabular}
+\arrayrulecolor{B}\begin{sitabular}{|c|c|}\hline a&b\\\hline c&d\\\hline\end{sitabular}
+\arrayrulecolor{black}\begin{sitabular}{|c|}\hline k\\\hline\end{sitabular}
+\end{document}

@@ -1,0 +1,11 @@
+% A4: dvipdfmx style pdf:bcolor/pdf:ecolor specials, gray and rgb
+\documentclass{article}
+\usepackage{dvisirule}
+\begin{document}
+\special{pdf:bcolor [0.5]}%
+\begin{sitabular}{|c|c|}\hline a&b\\\hline\end{sitabular}%
+\special{pdf:ecolor}\par
+\special{pdf:bcolor [0 0 1]}%
+\begin{sitabular}{|c|c|}\hline a&b\\\hline\end{sitabular}%
+\special{pdf:ecolor}
+\end{document}

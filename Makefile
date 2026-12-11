@@ -53,6 +53,12 @@ install: ${Runtime}
 		${InstallLib}/${Name}-bin
 #	echo ${MAKE} -C src $@
 
+.PHONY: test
+test: d = $(abspath ${Dir})
+test: ${Runtime}
+	cd tests && STYDIR=${d} ./run.sh -c ${d}/${Name} -e expected
+	cd tests && STYDIR=${d} ./cli.sh ${d}/${Name} ${d}
+
 ########################################
 
 sty: ${Dir}/${Name}.sty

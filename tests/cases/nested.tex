@@ -1,0 +1,12 @@
+% sitabular inside sitabular
+\documentclass{article}
+\usepackage[table]{xcolor}
+\usepackage{dvisirule}
+\begin{document}
+\rowcolors{1}{}{gray!30}
+\begin{sitabular}{|c|c|}
+\hline
+outer & \begin{sitabular}{|c|}\hline in1\\\hline in2\\\hline\end{sitabular}\\
+\hline
+\end{sitabular}
+\end{document}

@@ -1,0 +1,15 @@
+% A1: the 2nd-to-last page has a sitabular, the last page has none.
+% mixed pages with/without sitabular; 6 pages.
+\documentclass{article}
+\usepackage{hhline}
+\usepackage[table,gray]{xcolor}
+\usepackage{dvisirule}
+\begin{document}
+\rowcolors*{1}{}{gray!30}
+plain page 1\newpage plain page 2\newpage
+\begin{sitabular}{|c|c|}\hline a&b\\\hline c&d\\\hline\end{sitabular}
+\newpage plain 4\newpage
+\begin{sitabular}{|c|}\hline x\\\hline\end{sitabular}\par
+\textcolor{red}{\begin{sitabular}{|c|}\hline red\\\hline\end{sitabular}}
+\newpage plain 6
+\end{document}
