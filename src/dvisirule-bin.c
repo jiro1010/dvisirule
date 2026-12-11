@@ -79,9 +79,10 @@
 #define Dpri(fmt, ...)	do {} while (0)
 #endif
 
+/* exit with failure, never with errno which may be zero */
 #define Errx(cond, fmt, args...) \
 	if (cond) \
-		errx(errno, "%s:%d: " fmt, __func__, __LINE__, ##args)
+		errx(EXIT_FAILURE, "%s:%d: " fmt, __func__, __LINE__, ##args)
 #define Err(cond, str) Errx(cond, "%s %m", str)
 
 #define ExpandStep	25
@@ -89,41 +90,80 @@
 struct dvifile {
 	int fd;
 	unsigned char *p;
+	unsigned int sz;
 } src, dst;
 
 /* ---------------------------------------------------------------------- */
 
-/* single SETRULE/PUTRULE with its color and coordinate */
-union path {
-	unsigned char a[64];
-	struct {
-		int n, color;
-		unsigned char p[];
-	};
+/*
+ * single SETRULE/PUTRULE with its color and coordinate.
+ * the buffer p[] is allocated dynamically, since the length of the color
+ * special is unknown (cmyk specials are longer than 64 bytes in total).
+ */
+struct path {
+	unsigned int seq;	/* order of appearance, makes qsort stable */
+	int n, cap;		/* used and allocated length of p[] */
+	int color, colorlen;	/* body of the color special in p[] */
+	int bcolor;		/* pushed by pdf:bcolor, popped by pdf:ecolor */
+	unsigned char p[];
 };
 
-#define PathCk(path) \
-	Errx(path->n >= sizeof(*path) - sizeof(path->n), "%d >= %lu", \
-		path->n, (unsigned long)sizeof(*path) - sizeof(path->n));
-
-static void p_push(union path *path)
+static struct path *path_new(int cap)
 {
-	unsigned char *p;
+	struct path *path;
 
-	p = path->p + path->n;
-	*p = PUSH;
-	path->n++;
-	PathCk(path);
+	path = malloc(sizeof(*path) + cap);
+	Err(!path, "malloc");
+	path->seq = 0;
+	path->n = 0;
+	path->cap = cap;
+	path->color = 0;
+	path->colorlen = 0;
+	path->bcolor = 0;
+	return path;
 }
 
-static void p_pop(union path *path)
+/* returns the place to write len bytes, and advances */
+static unsigned char *p_reserve(struct path *path, int len)
 {
 	unsigned char *p;
 
+	Errx(path->n + len > path->cap, "%d + %d > %d",
+	     path->n, len, path->cap);
 	p = path->p + path->n;
-	*p = POP;
-	path->n++;
-	PathCk(path);
+	path->n += len;
+	return p;
+}
+
+/*
+ * the total length of XXX1..XXX4 at offset, and the offset of its body.
+ */
+static unsigned int xxx_len(unsigned int offset, unsigned int *body)
+{
+	unsigned int k, l, i;
+	unsigned char op;
+
+	Errx(offset >= src.sz, "offset %u >= %u", offset, src.sz);
+	op = src.p[offset];
+	Errx(op < XXX1 || op > XXX4, "0x%x at %u is not xxx", op, offset);
+	k = op - XXX1 + 1;
+	l = 0;
+	for (i = 0; i < k; i++)
+		l = (l << 8) | src.p[offset + 1 + i];
+	Errx(offset + 1 + k + l > src.sz, "xxx at %u exceeds the file", offset);
+	if (body)
+		*body = offset + 1 + k;
+	return 1 + k + l;
+}
+
+static void p_push(struct path *path)
+{
+	*p_reserve(path, 1) = PUSH;
+}
+
+static void p_pop(struct path *path)
+{
+	*p_reserve(path, 1) = POP;
 }
 
 static int dvi_move(unsigned char *p, unsigned char op, int v)
@@ -146,63 +186,78 @@ static int dvi_move(unsigned char *p, unsigned char op, int v)
 	return n;
 }
 
-static void p_moveto(union path *path, int h, int v)
+static void p_moveto(struct path *path, int h, int v)
 {
+	unsigned char buf[10];
 	int n;
 
-	n = dvi_move(path->p + path->n, RIGHT1, h);
-	path->n += n;
-	PathCk(path);
-	n = dvi_move(path->p + path->n, DOWN1, v);
-	path->n += n;
-	PathCk(path);
+	n = dvi_move(buf, RIGHT1, h);
+	n += dvi_move(buf + n, DOWN1, v);
+	memcpy(p_reserve(path, n), buf, n);
 }
 
-static void p_pushcolor(union path *path, unsigned int offset)
-{
-	//XXX1
-	static unsigned char cmd[] = "\xef\x11" "color push gray 0";
-	unsigned char *p, *s;
-	unsigned int len;
+/* the default color when no color special is in effect */
+static unsigned char defcolor[] = "\xef\x11" "color push gray 0";
 
-	path->color = path->n;
-	p = path->p + path->n;
+static int p_pushcolor_len(unsigned int offset)
+{
+	if (offset)
+		return xxx_len(offset, NULL);
+	return sizeof(defcolor) - 1;
+}
+
+static void p_pushcolor(struct path *path, unsigned int offset)
+{
+	unsigned char *p, *s;
+	unsigned int len, body;
+
 	if (offset) {
 		s = src.p + offset;
-		len = 1 + 1 + src.p[offset + 1];
+		len = xxx_len(offset, &body);
+		body -= offset;
 	} else {
-		s = cmd;
-		len = sizeof(cmd) - 1;
+		s = defcolor;
+		len = sizeof(defcolor) - 1;
+		body = 2;
 	}
-	path->n += len;
-	PathCk(path);
+	p = p_reserve(path, len);
 	memcpy(p, s, len);
+	path->color = (p - path->p) + body;
+	path->colorlen = len - body;
+	path->bcolor = path->colorlen >= 10
+		&& !memcmp(path->p + path->color, "pdf:bcolor", 10);
 }
 
-static void p_rule(union path *path, unsigned int offset)
+static void p_rule(struct path *path, unsigned int offset)
 {
 	unsigned char *p;
 	const unsigned int len = 1 + 4 + 4;
 
-	p = path->p + path->n;
-	path->n += len;
-	PathCk(path);
+	Errx(offset + len > src.sz, "rule at %u exceeds the file", offset);
+	Errx(src.p[offset] != SETRULE && src.p[offset] != PUTRULE,
+	     "0x%x at %u is not a rule", src.p[offset], offset);
+	p = p_reserve(path, len);
 	/* no setrule since it moves the current-point */
 	*p++ = PUTRULE;
 	memcpy(p, src.p + offset + 1, len - 1);
 }
 
-static void p_popcolor(union path *path)
+#define PopColorLen	(1 + 1 + 10)	/* "pdf:ecolor" is the longer */
+static void p_popcolor(struct path *path)
 {
-	//XXX1
-	static char cmd[] = "\xef\x09" "color pop";
-	const unsigned int len = sizeof(cmd) - 1;
-	unsigned char *p;
+	static unsigned char pop[] = "\xef\x09" "color pop",
+		ecolor[] = "\xef\x0a" "pdf:ecolor";
+	unsigned char *s;
+	unsigned int len;
 
-	p = path->p + path->n;
-	path->n += len;
-	PathCk(path);
-	memcpy(p, cmd, len);
+	if (path->bcolor) {
+		s = ecolor;
+		len = sizeof(ecolor) - 1;
+	} else {
+		s = pop;
+		len = sizeof(pop) - 1;
+	}
+	memcpy(p_reserve(path, len), s, len);
 }
 
 /* ---------------------------------------------------------------------- */
@@ -212,73 +267,76 @@ struct page {
 	unsigned int total, cur;
 	int h, v;
 	/* to be qsort-able, use array instead of list */
-	union path **path;
+	struct path **path;
 };
 
 static int page_init(struct page *page)
 {
 	page->total = ExpandStep;
 	page->cur = 0;
-	page->path = malloc(sizeof(page->path) * page->total);
-	return !!page->path;
+	page->path = malloc(sizeof(*page->path) * page->total);
+	Err(!page->path, "malloc");
+	return 1;
 }
 
 static void page_reinit(struct page *page)
 {
+	unsigned int i;
+
+	for (i = 0; i < page->cur; i++)
+		free(page->path[i]);
 	page->cur = 0;
 }
 
-static int path_append(struct page *page, union path *path)
+static int path_append(struct page *page, struct path *path)
 {
-	union path **p;
+	struct path **p;
 
 	if (page->cur + 1 >= page->total) {
 		/* expand */
 		page->total += ExpandStep;
-		p = realloc(page->path, sizeof(page->path) * page->total);
+		p = realloc(page->path, sizeof(*page->path) * page->total);
 		Err(!p, "realloc");
 		page->path = p;
 	}
+	path->seq = page->cur;
 	page->path[page->cur++] = path;
 
 	return 0;
 }
 
+/*
+ * descending order of the color special string, as v2.2 did.
+ * the rules in the same color keep their order of appearance.
+ */
 static int color_sort(const void *__a, const void *__b)
 {
-	const union path **_a = (const union path **)__a,
-		**_b = (const union path **)__b;
-	const union path *a = *_a, *b = *_b;
-	char ca[32], cb[32];
-	int l;
+	const struct path *a = *(const struct path * const *)__a,
+		*b = *(const struct path * const *)__b;
+	int l, m;
 
-	l = a->p[a->color + 1];
-	memcpy(ca, a->p + a->color + 2, l);
-	ca[l] = 0;
-
-	l = b->p[b->color + 1];
-	memcpy(cb, b->p + b->color + 2, l);
-	cb[l] = 0;
-
-	l = strcmp(ca, cb);
+	m = a->colorlen < b->colorlen ? a->colorlen : b->colorlen;
+	l = memcmp(a->p + a->color, b->p + b->color, m);
+	if (!l)
+		l = a->colorlen - b->colorlen;
 	if (l > 0)
-		l = -1;
-	else if (l < 0)
-		l = 1;
-	return l;
+		return -1;
+	if (l < 0)
+		return 1;
+	return a->seq < b->seq ? -1 : (a->seq > b->seq);
 }
 
 static void page_write(int fd, struct page *page)
 {
 	int i, n;
-	union path *path, origin;
+	struct path *path, *origin;
 	ssize_t ssz;
 
-	origin.n = 0;
-	p_push(&origin);
-	p_moveto(&origin, -page->h, -page->v);
-	ssz = write(fd, origin.p, origin.n);
-	Err(ssz != origin.n, "write");
+	origin = path_new(1 + 5 + 5);
+	p_push(origin);
+	p_moveto(origin, -page->h, -page->v);
+	ssz = write(fd, origin->p, origin->n);
+	Err(ssz != origin->n, "write");
 
 	n = page->cur;
 	qsort(page->path, n, sizeof(*page->path), color_sort);
@@ -288,10 +346,11 @@ static void page_write(int fd, struct page *page)
 		Err(ssz != path->n, "write");
 	}
 
-	origin.n = 0;
-	p_pop(&origin);
-	ssz = write(fd, origin.p, origin.n);
-	Err(ssz != origin.n, "write");
+	origin->n = 0;
+	p_pop(origin);
+	ssz = write(fd, origin->p, origin->n);
+	Err(ssz != origin->n, "write");
+	free(origin);
 }
 
 /* ---------------------------------------------------------------------- */
@@ -323,10 +382,13 @@ static void postamble(unsigned int last, unsigned int ofbop, unsigned int srcsz)
 		switch (src.p[last]) {
 		case FNTDEF4:
 			n++;
+			/* fallthrough */
 		case FNTDEF3:
 			n++;
+			/* fallthrough */
 		case FNTDEF2:
 			n++;
+			/* fallthrough */
 		case FNTDEF1:
 			n++;
 			break;
@@ -369,19 +431,23 @@ int main(int argc, char *argv[])
 	unsigned int height, width, hpx, wpx, last;
 	/* offsets */
 	unsigned int ofbop, ofcolor, ofrule, ofeop, ofline;
-	float gray;
-	char cmd[BUFSIZ], op[BUFSIZ], colorpush[64], *cmdp, c;
+	char cmd[BUFSIZ], op[BUFSIZ], *cmdp, c;
 	struct stat st;
-	union path *path;
+	struct path *path;
 	struct page page;
 	ssize_t ssz;
 
-	src.fd = open(argv[1], O_RDWR);
+	if (argc != 3)
+		errx(EXIT_FAILURE, "usage: %s in.dvi out.dvi < marker-output",
+		     argv[0]);
+
+	src.fd = open(argv[1], O_RDONLY);
 	Err(src.fd < 0, argv[1]);
 
 	last = 0;
 	e = fstat(src.fd, &st);
 	Err(e, argv[1]);
+	src.sz = st.st_size;
 	src.p = mmap(NULL, st.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE,
 		     src.fd, 0);
 	Err(src.p == MAP_FAILED, argv[1]);
@@ -402,33 +468,23 @@ int main(int argc, char *argv[])
 			 * h=-31 v=176 <offset>:color_push_gray_0
 			 * <offset>: putrule height 26214, width 2290850
 			 * (2x146 pixels)
+			 * the color part is any single token (marker.awk
+			 * replaced the spaces by '_'), such as
+			 * <offset>:pdf:bcolor_[0_0_1]. only the offset is used.
 			 */
 			n = sscanf(cmdp, "h=%d v=%d "
-				   "%u:color_push_%s "
+				   "%u:%*s "
 				   "%u: %s height %u, width %u "
 				   "(%ux%u pixels)",
 				   &h, &v,
-				   &ofcolor, colorpush,
+				   &ofcolor,
 				   &ofrule, op,
 				   &height, &width,
 				   &hpx, &wpx);
-			if (n != 10) {
-				n = sscanf(cmdp, "h=%d v=%d "
-					   "%u:pdf:bcolor [%f] "
-					   "%u: %s height %u, width %u "
-					   "(%ux%u pixels)",
-					   &h, &v,
-					   &ofcolor, &gray,
-					   &ofrule, op,
-					   &height, &width,
-					   &hpx, &wpx);
-				Errx(n != 10, "n %d, %s", n, cmdp);
-			}
+			Errx(n != 9, "n %d, %s", n, cmdp);
 
-			path = malloc(sizeof(*path));
-			Err(!path, "malloc");
-
-			path->n = 0;
+			path = path_new(1 + 5 + 5 + p_pushcolor_len(ofcolor)
+					+ 9 + PopColorLen + 1);
 			p_push(path);
 			p_moveto(path, h, v);
 			p_pushcolor(path, ofcolor);
@@ -448,7 +504,7 @@ int main(int argc, char *argv[])
 			n = sscanf(cmdp, "%col %u: %s",
 				   &c, &ofline, op);
 			Errx(n != 3, "n %d, %s", n, cmdp);
-			memset(src.p + ofline, NOP, src.p[ofline + 1] + 2);
+			memset(src.p + ofline, NOP, xxx_len(ofline, NULL));
 		} else {
 			/* <offset>: eop  h=0 v=2206 */
 			n = sscanf(cmdp, "%u: eop  h=%d v=%d",
@@ -456,8 +512,8 @@ int main(int argc, char *argv[])
 			Errx(n != 3, "n %d, %s", n, cmdp);
 
 			Dpri("last %u\n", last);
-			ssz = write(dst.fd, src.p + last, ofeop);
-			Errx(ssz != ofeop, "write, %p, %u, %u",
+			ssz = write(dst.fd, src.p + last, ofeop - last);
+			Errx(ssz != ofeop - last, "write, %p, %u, %u",
 			     src.p, last, ofeop);
 			last = ofeop;
 			Dpri("last %u, 0x%x\n", last, last);
