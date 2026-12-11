@@ -32,22 +32,32 @@ usage()
 		   default: the number of processors online
 		-t dvitype-cmd
 		   'dvitype' command.
-		   default: dvitype or \$DIVTYPE
+		   default: dvitype or \$DVITYPE
 		-c dviconcat-cmd
 		   'dviconcat' command.
-		   default: dviconcat or \$DIVCONCAT
+		   default: dviconcat or \$DVICONCAT
 		-s dviselect-cmd
 		   'dviselect' command.
-		   default: dviselect or \$DIVSELECT
+		   default: dviselect or \$DVISELECT
 		-l library-dir
 		   library path where dvisirule-bin, \*.awk and \*.mk
 		   are located.
 		   default: a dir kpsewhich(1) returned.
 			if you set "library-dir" by this option, then
 			"kpsewhich -path \"library-dir\"" is used.
+	out.dvi defaults to in-si.dvi.
+	When in.sirule is empty, in.dvi is copied to out.dvi as is.
 	Also this command creates a temporary directory under \$TMPDIR
 	or /tmp. For details, refer to dvisirule.pdf.
+	exit status: 0 success, 1 usage or input error, 2 processing error.
 	EOF
+}
+
+me=$(basename "$0")
+die() # msg...
+{
+	echo "$me:" "$@" 1>&2
+	exit 1
 }
 
 jobs=0
@@ -55,29 +65,25 @@ dvitype=${DVITYPE:-dvitype}
 dviconcat=${DVICONCAT:-dviconcat}
 dviselect=${DVISELECT:-dviselect}
 libdir=""
-# posix compliant builtin
+# posix compliant builtin.
+# never 'shift' in this loop, getopts tracks the position by OPTIND.
 while getopts j:t:c:s:l:h i
 do
 	case $i in
-	j)
-		{
-		test "$2" -eq $(($2 + 0))
-		test "$2" -ge 1
-		} || {
-		echo Bad arg "$2" 1>&2
-		exit 1
-		}
-		jobs="$2"
-		shift
+	j)	case "$OPTARG" in
+		''|*[!0-9]*|0*)
+			die Bad arg -j "$OPTARG"
+			;;
+		esac
+		jobs="$OPTARG"
 		;;
-	t)	dvitype="$2"
-		shift
+	t)	dvitype="$OPTARG"
 		;;
-	c)	dviconcat="$2"
-		shift
+	c)	dviconcat="$OPTARG"
 		;;
-	l)	libdir="-path \"$2\""
-		shift
+	s)	dviselect="$OPTARG"
+		;;
+	l)	libdir="$OPTARG"
 		;;
 	h)	usage
 		exit 0
@@ -86,14 +92,26 @@ do
 		exit 1
 		;;
 	esac
-	shift
 done
 shift $(($OPTIND - 1))
+case $# in
+1|2)	;;
+*)	usage 1>&2
+	exit 1
+	;;
+esac
 
 find_lib() # file
 {
-	eval kpsewhich $libdir $1 ||
-	kpsewhich $1
+	r=""
+	if [ -n "$libdir" ]
+	then
+		r=$(kpsewhich -path "$libdir" "$1") || :
+	fi
+	test -n "$r" ||
+	r=$(kpsewhich "$1") || :
+	test -n "$r" || die "$1" not found by kpsewhich
+	echo "$r"
 }
 
 pgnum="$(find_lib dvisirule-pgnum.awk)"
@@ -102,59 +120,58 @@ marker="$(find_lib dvisirule-marker.awk)"
 sirule="$(find_lib dvisirule-bin)"
 
 # find the input file
+test -f "$1" || die No "$1"
 f=$(realpath "$1")
 d=$(dirname "$f")
 b=$(basename "$f" .dvi)
 tables="$d/$b.sirule"
-test -e "$tables" ||
-{
-	echo No "$tables" 1>&2
-	exit 1
-}
-# no need to handle it
-test -s "$tables" || exit 0
+test -e "$tables" || die No "$tables"
 
 # decide the output file
 out="$d/$b-si.dvi"
-test $# -eq 2 &&
-out=$(realpath -m "$2")
-test $# -ge 3 &&
-{
-	echo Bad arg 1>&2
-	exit 1
-}
+if [ $# -eq 2 ]
+then
+	out=$(realpath -m "$2")
+fi
+
+# no need to handle it, but make the output file
+if [ ! -s "$tables" ]
+then
+	test "$f" = "$out" || cp -p "$f" "$out"
+	exit 0
+fi
 
 d="${TMPDIR:-/tmp}"
-test -d "$d" ||
-{
-	echo "$d" is not a directory 1>&2
-	exit 1
-}
-tmp="$d/$(basename $0).$$"
+test -d "$d" || die "$d" is not a directory
+tmp="$d/$me.$$"
 mkdir "$tmp"
+# remove the temporary dir always, and the incomplete output on failure
+cleanup()
+{
+	rc=$?
+	cd /
+	rm -fr "$tmp"
+	if [ $rc -ne 0 ] && [ "$f" != "$out" ]
+	then
+		rm -f "$out"
+	fi
+	exit $rc
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 cd "$tmp"
 
 # parallel processing per page
-test $jobs -eq 0 &&
-jobs=$(getconf _NPROCESSORS_ONLN)
-# set +eu
-# if [ "$MAKEFLAGS" ]
-# then
-#	echo "$MAKEFLAGS" | fgrep -q -- -j
-#	if [ $? -eq 1 ]
-#	then
-#		MAKEFLAGS="$MAKEFLAGS -j$jobs"
-#	fi
-# else
-#	MAKEFLAGS="-j$jobs"
-# fi
-# export MAKEFLAGS
-# set -eu
+if [ $jobs -eq 0 ]
+then
+	jobs=$(getconf _NPROCESSORS_ONLN)
+fi
 
 # which pages to handle?
 npages=$("$dvitype" -max-pages=1 "$f" |
-	fgrep totalpages= |
+	grep -F totalpages= |
 	sed -e 's/^.*totalpages=//')
+test -n "$npages" || die cannot get the number of pages by "$dvitype"
 uniq "$tables" |
 awk -v npages=$npages -f "$pgnum" |
 tee tables2 |
@@ -163,17 +180,17 @@ xargs -r make -s -j$jobs -f "$expg" \
 	Input="$f" \
 	Marker="$marker" \
 	SIRULE="$sirule" \
-	DVISELECT="$dviselect"
+	DVISELECT="$dviselect" ||
+exit 2
 
 # concatenate all pages
 err=0
 "$dviconcat" -o "$out" $(cat tables2) 2> err ||
 err=$?
-test $err -ne 0 &&
-grep -vx 'Wrote [0-9]* pages, [0-9]* bytes' err
-#test $err -eq 0 # debugging
+if [ $err -ne 0 ]
+then
+	grep -vx 'Wrote [0-9]* pages, [0-9]* bytes' err 1>&2 || :
+	exit 2
+fi
 
-cd $OLDPWD
-rm -fr "$tmp"
-
-exit $err
+exit 0
