@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Command line tests for the sh version of dvisirule (v2.2 + fixes).
+# Command line tests for the sh version of dvisirule (v2.3).
 #
 # cli.sh dvisirule-script library-dir
 #   STYDIR  a directory where dvisirule.sty is (prepended to TEXINPUTS)

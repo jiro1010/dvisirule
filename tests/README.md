@@ -6,7 +6,7 @@
 | `run.sh` | regression tests: latex -> dvisirule -> checks / dump comparison |
 | `cli.sh` | command line tests of the sh version, by `sh` and `bash` |
 | `cases/*.tex` | test documents |
-| `expected/*.dump` | dumps of the bug-fixed sh version (v2.2 + fixes) |
+| `expected/*.dump` | dumps of the bug-fixed sh version (v2.3) |
 
 ## dvidump.lua
 
