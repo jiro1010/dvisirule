@@ -41,24 +41,24 @@ files.
 $ cd $this_dir/src
 $ configure -q
 $ cd ..
-$ make -s Dir=/tmp
+$ make -s Dir=/tmp/dsr
 ```
 
 Then you will get these files.
 
 ```
-/tmp/dvisirule
-/tmp/dvisirule-bin
-/tmp/dvisirule-expg.mk
-/tmp/dvisirule-marker.awk
-/tmp/dvisirule-pgnum.awk
-/tmp/dvisirule.sty
+/tmp/dsr/dvisirule
+/tmp/dsr/dvisirule-bin
+/tmp/dsr/dvisirule-expg.mk
+/tmp/dsr/dvisirule-marker.awk
+/tmp/dsr/dvisirule-pgnum.awk
+/tmp/dsr/dvisirule.sty
 ```
 
 Now you can install them by
 
 ```
-$ make InstallBase=/tmp/texmf-dist
+$ make InstallBase=/tmp/dsr/texmf-dist install
 ```
 
 Here `${InstallBase}` is a make-variable which is referred by other make-variables.

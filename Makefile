@@ -1,6 +1,8 @@
 
-Dir ?= /tmp
+Dir ?= /tmp/dsr
 export Dir
+# latex -output-directory requires an existing dir
+$(shell mkdir -p ${Dir})
 
 InstallBase ?= ${Dir}/texmf-dist
 InstallLib ?= ${InstallBase}/lib

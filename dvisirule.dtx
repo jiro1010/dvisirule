@@ -160,24 +160,24 @@
 % $ cd $this_dir/src
 % $ configure -q
 % $ cd ..
-% $ make -s Dir=/tmp
+% $ make -s Dir=/tmp/dsr
 % \end{lstlisting}
 %
 % Then you will get these files.
 %
 % \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% /tmp/dvisirule
-% /tmp/dvisirule-bin
-% /tmp/dvisirule-expg.mk
-% /tmp/dvisirule-marker.awk
-% /tmp/dvisirule-pgnum.awk
-% /tmp/dvisirule.sty
+% /tmp/dsr/dvisirule
+% /tmp/dsr/dvisirule-bin
+% /tmp/dsr/dvisirule-expg.mk
+% /tmp/dsr/dvisirule-marker.awk
+% /tmp/dsr/dvisirule-pgnum.awk
+% /tmp/dsr/dvisirule.sty
 % \end{lstlisting}
 %
 % Now you can install them by
 %
 % \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% $ make InstallBase=/tmp/texmf-dist
+% $ make InstallBase=/tmp/dsr/texmf-dist install
 % \end{lstlisting}
 %
 % Here |${InstallBase}| is a make-variable which is referred by other make-variables.
@@ -254,9 +254,9 @@
 % \clearpage
 % \section{Demo}
 %
-% \lstinputlisting{/tmp/demoprint}
+% \lstinputlisting{/tmp/dsr/demoprint}
 %
-% \includegraphics{/tmp/demo.pdf}
+% \includegraphics{/tmp/dsr/demo.pdf}
 % \bigskip
 %
 % Tested on TeX Live 2019.
@@ -295,7 +295,7 @@
 % \subsection{\texttt{dvisirule} --- main shell script}
 %
 % Syntax\,:
-% \lstinputlisting[xleftmargin=2em]{/tmp/help.txt}
+% \lstinputlisting[xleftmargin=2em]{/tmp/dsr/help.txt}
 %
 % \begin{enumerate}
 % \item
