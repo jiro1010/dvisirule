@@ -4,24 +4,21 @@ export Dir
 # latex -output-directory requires an existing dir
 $(shell mkdir -p ${Dir})
 
+# TDS layout
 InstallBase ?= ${Dir}/texmf-dist
-InstallLib ?= ${InstallBase}/lib
-InstallSty ?= ${InstallBase}/lib/texinputs
+InstallSty ?= ${InstallBase}/tex/latex/dvisirule
+InstallScript ?= ${InstallBase}/scripts/dvisirule
 InstallBin ?= ${InstallBase}/bin
-export InstallLib InstallSty InstallBin
+export InstallSty InstallScript InstallBin
 
 include cmd.mk
 Lo = '\def\Dir{'${Dir}'}'
-CFLAGS = -Wall -O
 
 ########################################
 
 Name = dvisirule
 Pdf = ${Dir}/${Name}.pdf
-Runtime = $(addprefix ${Dir}/, \
-	${Name}.sty ${Name} \
-	$(addprefix ${Name}-, bin pgnum.awk expg.mk marker.awk) \
-	)
+Runtime = $(addprefix ${Dir}/, ${Name}.sty ${Name}.lua)
 Tgt = ${Pdf} ${Runtime}
 Dtx = ${Name}.dtx
 
@@ -35,29 +32,25 @@ FigTex = $(addprefix ${Dir}/, $(addsuffix print.tex, ${Fig}))
 ########################################
 
 all: ${Tgt}
+.PHONY: all clean install
 
 clean:
 	${RM} *~ ${Tgt} ${HelpTxt} ${FigPdf} ${FigTex}
-	${MAKE} -C src $@
 
+# on Windows, see the section "Compile & Install" in dvisirule.pdf
 install: ${Runtime}
 	install -m 444 -pD ${Dir}/${Name}.sty \
 		${InstallSty}/${Name}.sty
-	install -m 444 -pD ${Dir}/${Name}-pgnum.awk \
-		${Dir}/${Name}-marker.awk \
-		${Dir}/${Name}-expg.mk \
-		${InstallLib}/
-	install -m 555 -pD ${Dir}/${Name} \
-		${InstallBin}/${Name}
-	install -m 555 -pD -s ${Dir}/${Name}-bin \
-		${InstallLib}/${Name}-bin
-#	echo ${MAKE} -C src $@
+	install -m 555 -pD ${Dir}/${Name}.lua \
+		${InstallScript}/${Name}.lua
+	install -d ${InstallBin}
+	ln -sfr ${InstallScript}/${Name}.lua ${InstallBin}/${Name}
 
 .PHONY: test
 test: d = $(abspath ${Dir})
 test: ${Runtime}
-	cd tests && STYDIR=${d} ./run.sh -c ${CURDIR}/${Name}.lua -e expected
-	cd tests && STYDIR=${d} ./cli.sh ${CURDIR}/${Name}.lua
+	cd tests && STYDIR=${d} ./run.sh -c ${d}/${Name}.lua -e expected
+	cd tests && STYDIR=${d} ./cli.sh ${d}/${Name}.lua
 
 ########################################
 
@@ -81,8 +74,7 @@ ${FigPdf}: bname = $(notdir $(basename $@))
 ${FigPdf}: ${Dir}/%.pdf: ${CURDIR}/%.tex ${Runtime}
 	$(call Latex, $<)
 	cd ${Dir}; \
-	cp -p ${bname}.dvi ${bname}.dvi.save && \
-	${Dir}/${Name} ${bname}.dvi ${bname}-si.dvi && \
+	texlua ${Dir}/${Name}.lua ${bname}.dvi ${bname}-si.dvi && \
 	${DVIPDFMX} ${bname}-si.dvi && \
 	${PDFCROP} ${bname}-si.pdf $@
 	ebb -O $@ > ${Dir}/${bname}.bb
@@ -91,23 +83,10 @@ ${FigTex}: demo.tex
 	sed -n -e '/definecolor/,/hskip0pt/p' $< |\
 	egrep -v '(hfill|hskip)' > $@
 
-${HelpTxt}: ${Dir}/${Name}
-	sh $< -h  | sed -e 's/\.sh//' > $@
+${HelpTxt}: ${Dir}/${Name}.lua
+	texlua $< -h > $@
 
-${Dir}/${Name}: ${Name}.sh
+${Dir}/${Name}.lua: ${Name}.lua
 	install -m 555 -pD $< $@
-
-FORCE:
-${Dir}/${Name}-bin: b = $(notdir $@)
-${Dir}/${Name}-bin: FORCE
-	test -e src/Makefile || sh reconf.sh src
-	${MAKE} -C src ${b}
-	cp -pu src/${b} $@
-
-${Dir}/%.awk: %.awk
-	cp -pu $< $@
-
-${Dir}/%.mk: %.mk
-	cp -pu $< $@
 
 -include priv.mk

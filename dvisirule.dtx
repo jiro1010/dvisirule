@@ -364,24 +364,6 @@
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % \section{Implementation}
 %
-% \subsection{\texttt{.sirule} file}
-%
-% \DescribeMacro{\si@RulePageW}
-% \DescribeMacro{\si@RulePage}
-% Create a file and store the absolute page numbers which contain
-% |sitabular|.
-% \smallskip
-%
-%    \begin{macrocode}
-\RequirePackage{zref-abspage}
-%
-\newwrite\si@RulePageW
-\immediate\openout\si@RulePageW=\jobname.sirule%\relax
-\newcommand{\si@RulePage}{%\immediate
-  \write\si@RulePageW{\theabspage}%
-}
-%    \end{macrocode}
-%
 % \subsection{marker}
 %
 % \DescribeMacro{\si@bol}
@@ -394,10 +376,8 @@
 \newcommand{\si@bol}{%
   \stepcounter{si@rule}%
   \special{sirule BOL\space\thesi@rule}%
-  \si@RulePage%
 }
 \newcommand{\si@eol}{%
-  \si@RulePage%
   \special{sirule EOL\space\thesi@rule}%
   \addtocounter{si@rule}{-1}%
 }
