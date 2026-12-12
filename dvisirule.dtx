@@ -60,6 +60,8 @@
 }
 %
 \usepackage{\jobname}
+% \Dir is given by Makefile
+\providecommand{\Dir}{/tmp/dsr}
 %
 \makeatletter
 % \def\meta@font@select{\slshape}
@@ -156,54 +158,80 @@
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % \section{Compile \& Install}
 %
+% \subsection{Requirements}
+%
+% \begin{itemize}
+% \item |texlua| (\LuaTeX\ 1.10 or later, TeX Live 2019 or later).
+%   Nothing else is required. No C compiler, |sh|, |awk|, |make| or
+%   other DVI utilities.
+% \item |xcolor.sty| with |table| option (|colortbl.sty|), if you color
+%   the rows. |hhline.sty| and |longtable.sty| are supported if loaded.
+% \end{itemize}
+%
+% \subsection{Compile}
+%
 % \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% $ cd $this_dir/src
-% $ configure -q
-% $ cd ..
 % $ make -s Dir=/tmp/dsr
 % \end{lstlisting}
 %
-% Then you will get these files.
+% Then you will get these files (and this document).
 %
 % \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% /tmp/dsr/dvisirule
-% /tmp/dsr/dvisirule-bin
-% /tmp/dsr/dvisirule-expg.mk
-% /tmp/dsr/dvisirule-marker.awk
-% /tmp/dsr/dvisirule-pgnum.awk
+% /tmp/dsr/dvisirule.lua
 % /tmp/dsr/dvisirule.sty
 % \end{lstlisting}
 %
-% Now you can install them by
+% You can make |dvisirule.sty| by |latex dvisirule.ins| too.
+% |dvisirule.lua| needs no compilation.
+% |make test| runs the regression tests under |tests/|.
+%
+% \subsection{Install on Linux and others}
 %
 % \begin{lstlisting}[gobble=2,xleftmargin=1em]
 % $ make InstallBase=/tmp/dsr/texmf-dist install
 % \end{lstlisting}
 %
-% Here |${InstallBase}| is a make-variable which is referred by other make-variables.
+% Here |${InstallBase}| is a make-variable which is referred by other
+% make-variables.
 %
 % \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% InstallBin ?= ${InstallBase}/bin
-% InstallLib ?= ${InstallBase}/lib
-% InstallSty ?= ${InstallBase}/lib/texinputs
+% InstallSty    ?= ${InstallBase}/tex/latex/dvisirule
+% InstallScript ?= ${InstallBase}/scripts/dvisirule
+% InstallBin    ?= ${InstallBase}/bin
 % \end{lstlisting}
 %
 % and the files will be installed to these dirs.
 %
 % \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% ${InstallBin}/dvisirule
-%
-% ${InstallLib}/dvisirule-bin
-% ${InstallLib}/dvisirule-expg.mk
-% ${InstallLib}/dvisirule-marker.awk
-% ${InstallLib}/dvisirule-pgnum.awk
-%
 % ${InstallSty}/dvisirule.sty
+% ${InstallScript}/dvisirule.lua
+% ${InstallBin}/dvisirule -> ${InstallScript}/dvisirule.lua
 % \end{lstlisting}
 %
-% Please note that these installed dirs have to be recognized by
-% |Kpathsea| since the main |sh| script |dvisirule| searches these
-% sub-files by |kpsewhich(1)|.
+% |${InstallBin}/dvisirule| is a symbolic link to the script. Put it
+% in |$PATH|, or make the link in a directory in |$PATH|, such as the
+% |bin| directory of TeX Live. Run |mktexlsr| (|texhash|) if needed.
+%
+% \subsection{Install on Windows (TeX Live)}
+%
+% Copy the files as below, then run |mktexlsr|.
+%
+% \begin{lstlisting}[gobble=2,xleftmargin=1em]
+% dvisirule.sty -> texmf-local\tex\latex\dvisirule\
+% dvisirule.lua -> texmf-local\scripts\dvisirule\
+% \end{lstlisting}
+%
+% Now you can run it by
+%
+% \begin{lstlisting}[gobble=2,xleftmargin=1em]
+% > runscript dvisirule a.dvi a.dvi
+% \end{lstlisting}
+%
+% To run it simply by |dvisirule|, copy |runscript.exe| in the |bin|
+% directory of TeX Live (e.g. |bin\windows|) to |dvisirule.exe| in the
+% same directory. |runscript| finds |dvisirule.lua| by Kpathsea and
+% runs it by |texlua|. Of course, |texlua path\to\dvisirule.lua| works
+% too.
 %
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % \section{Usage}
@@ -214,10 +242,9 @@
 % The tabular syntax are kept, so you can use it by simply replacing |tabular| by
 % |sitabular|.
 % But it is not a main part of this package.
-% |sitabular| does only embedding the markers and stores the
-% page number to an external file.
-% The main part of this packages is |dvisirule| (shell script) and the
-% internal command |dvisirule-bin| (C\: program).
+% |sitabular| does only embedding the markers.
+% The main part of this packages is |dvisirule| command (\,|texlua|
+% script).
 % So the usage here is not only including |dvisirule.sty| and
 % |\begin{sitabular}|, but also run |dvisirule| after LaTeX compilation.
 %
@@ -228,35 +255,21 @@
 % \begin{sitabular} ... \end{sitabular}
 %
 % latex a.tex
-% cp -p a.dvi a.dvi.save
-% dvisirule a.dvi a-si.dvi
-% mv a-si.dvi a.dvi
+% dvisirule a.dvi a.dvi
+% dvipdfmx a.dvi
 % \end{lstlisting}
 %
-% You don't want run |dvisirule| command unconditionally?\,
-% Good.\,
-% |dvisirule.sty| creates and writes a file the page numbers which
-% contain the line to
-% be superimposed, so when the size of that file is zero, you can
-% skip |dvisirule| command.
-%
-% \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% latex a.tex
-% if [ -s a.sirule ]
-% then
-%       cp -p a.dvi a.dvi.save
-%       dvisirule a.dvi a-si.dvi
-%       mv a-si.dvi a.dvi
-% fi
-% \end{lstlisting}
+% The output file can be the same as the input file. When the DVI
+% contains no |sitabular|, the output is a copy of the input, so you can
+% run |dvisirule| unconditionally.
 %
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % \clearpage
 % \section{Demo}
 %
-% \lstinputlisting{/tmp/dsr/demoprint}
+% \lstinputlisting{\Dir/demoprint}
 %
-% \includegraphics{/tmp/dsr/demo.pdf}
+% \includegraphics{\Dir/demo.pdf}
 % \bigskip
 %
 % Tested on TeX Live 2023.
@@ -265,99 +278,63 @@
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % \section{Limitation}
 %
+% \begin{itemize}
+% \item
 % |\hline|\, supports |\hline\hline| sequence, which means if followed by
 % another |\hline|, it inserts |\vskip\doublerulesep|.
 % This feature doesn't work in |sitabular|. It results a single thick
 % |\hline|.  Use |\hhline| (from |hhline.sty|) instead.
+% \item
+% |\arrayrulecolor| is not applied to the vertical lines in
+% |sitabular|. They are drawn in the current color.
+% \item
+% pTeX\slash upTeX: the Japanese fonts (JFM) are supported
+% experimentally, and not tested well. The vertical writing is not
+% supported, and |dvisirule| stops with an error.
+% \end{itemize}
 %
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% \section{\texttt{dvisirule} script and sub-programs}
-%
-% The main script runs |dvitype| and other
-% commands internally. You may want to replace some commands by other
-% language specific variants. For |dvitype| command, you can set a
-% environment variable, |$DVITYPE|. If it is set, the main script uses
-% |$DVITYPE| instead of |dvitype|. Here is an example.
-%
-% \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% DVITYPE=pdvitype
-% export DVITYPE
-% dvisirule a.dvi
-% \end{lstlisting}
-%
-% There are two other commands in the same group, |dviselect|
-% (|$DVISELECT|) and |dviconcat| (|$DVICONCAT|).
-%
-% Also the main script refers to |$TMPDIR| environment variable. It
-% specifies a directory where the extracted DVI page(s) are stored temporarily.
-% If it is not set, |/tmp| is used.
-%
-% \subsection{\texttt{dvisirule} --- main shell script}
+% \section{\texttt{dvisirule} command}
 %
 % Syntax\,:
-% \lstinputlisting[xleftmargin=2em]{/tmp/dsr/help.txt}
+% \lstinputlisting[xleftmargin=2em]{\Dir/help.txt}
 %
 % \begin{enumerate}
 % \item
-%   Accepts |.dvi|, and searches |.sirule|.
-%   If |.sirule| doesn't exist, exits with an error.
-%   If it exists but the size is zero, then copies |.dvi| to the output
-%   file as is, and exits with a success.
+%   Reads the whole input DVI.
 % \item
-%   By an AWK script, |dvisirule-pgnum.awk|, splits |.dvi| per page,
-%   dividing those who contains |sitabular| and who doesn't.
-%   Sequential pages who doesn't contain |sitabular| are grouped into a
-%   single file.
+%   Interprets every page, and tracks the current position with the
+%   widths of the characters in TFM (found by Kpathsea), exactly as
+%   |dvitype| does. Also tracks the color stack (|color push|\slash
+%   |color pop| and |pdf:bcolor|\slash |pdf:ecolor| specials) across the
+%   pages.
 % \item
-%   (for each extracted page which contains |sitabular|)
-%   \par
-%   By an AWK script, |dvisirule-marker.awk| finds and extracts the
-%   markers from the page and the DVI line instructions from it.
+%   Replaces the markers by NOP instruction, so that other dviwares
+%   don't complain about that such as ``Unknown special'' or something.
+%   Remembers the SETRULE\slash PUTRULE instructions between the markers,
+%   with their positions and the color in effect. The original
+%   instructions are kept as they are.
 % \item
-%   (for each extracted page which contains |sitabular|)
-%   \par
-%   By a binary program |dvisirule-bin|, copies the line instructions
-%   surrounded by the markers to the end of the page, and replaces the
-%   markers (not the line instructions) at the original position (in the
-%   DVI page) by NOP instruction, to stop other dviwares complain about
-%   the marker.
+%   At the end of the page, appends the remembered rules. Each rule is
+%   drawn by PUTRULE in its color, surrounded by PUSH\slash POP. The
+%   rules are sorted by the color special in descending order, and the
+%   rules in the same color keep their order of appearance.
 % \item
-%   Concatenate all pages, and make the final |.dvi|.
+%   Fixes the page links and the postamble, and writes the new DVI to a
+%   temporary file, then renames it to the output file. On failure,
+%   nothing is written to the output file.
 % \end{enumerate}
 %
-% \subsection{\texttt{dvisirule-bin} --- sub binary}
-%
-% This command has two inputs, one is a DVI file and the other is the
-% output from |dvisirule-marker.awk|.
-% The AWK script parses an output of |dvitype| for a single DVI page, and
-% extract and prints SETRULE\slash PUTRULE instructions surrounded by the
-% markers along with the color, the coordinates, and the offset in the DVI
-% file.
-%
-% |dvisirule-bin| command parses the output of the AWK script, and copies
-% those SETRULE\slash PUTRULE instructions to the end of the page. The
-% markers at the original offset are replaced by NOP instruction, so that
-% other dviwares don't complain about that such as ``Unknown special'' or
-% something. The original instructions are kept as they are.
-% At last, |dvisirule-bin| creates and
-% writes a new DVI file.
-%
-% You may be wondering is the AWK script really necessary? Why doesn't
-% |dvisirule-|\allowbreak|bin| parse the DVI file by itself\,?
-% Good point. It's just because I'm lazy. I can understand if a single
-% binary operates all these processing, then the required cost (including
-% CPU time) will be smaller. The performance will not be bad. But it is a
-% run-rime performance. The lazy of me wants the develop-time performance
-% too.
-%
-% Roughly speaking, splitting and parsing for each DVI page, and copying
-% the instructions should be done concurrently. If all were implemented by
-% C including multi-threading, the technical hurdle would be rather high.
-% So I chose scripting for splitting and parsing. It can be run
-% concurrently by |"make -j NCPU"|. Since DVI is a binary format, I had to
-% implement it by C. It is OK, and the single-threaded C program can be
-% run in parallel by |"make -j NCPU"| too.
-% This is my laziness.
+% Until v2.x, |dvisirule| was a |sh| script which ran |dvitype|, AWK
+% scripts, |make|, |dviselect|, |dviconcat| and a C program, so that
+% the pages could be processed in parallel. It did not run on Windows.
+% Since v3.0, a single |texlua| script does everything, which runs on
+% any platform of TeX Live, and is fast enough without the parallel
+% processing (a few milliseconds for 200 pages). The options of v2.x
+% (\,|-j|, |-t|, |-c|, |-s| and |-l|\,) are accepted and ignored, and
+% the environment variables |$DVITYPE|, |$DVISELECT|, |$DVICONCAT| and
+% |$TMPDIR| are not used anymore. |.sirule| file is not written nor
+% read anymore.
 %
 % \StopEventually
 %

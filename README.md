@@ -30,32 +30,28 @@ painted after hide them unintentionally.
 See the example in `dvisirule.pdf`.
 
 This package provides `dvisirule.sty` and `dvisirule` command.
-The command is a `sh` script, and it internally uses `dvisirule-bin`,
-`dvisirule-pgnum.awk`, `dvisirule-expg.mk`, and `dvisirule-marker.awk`
-files.
+The command is a `texlua` script, `dvisirule.lua`, and requires nothing
+but TeX Live (texlua). It runs on Linux, Windows and others.
 
 
 ## Compile & Install
 
 ```
-$ cd $this_dir/src
-$ configure -q
-$ cd ..
 $ make -s Dir=/tmp/dsr
 ```
 
-Then you will get these files.
+Then you will get these files (and `dvisirule.pdf`).
 
 ```
-/tmp/dsr/dvisirule
-/tmp/dsr/dvisirule-bin
-/tmp/dsr/dvisirule-expg.mk
-/tmp/dsr/dvisirule-marker.awk
-/tmp/dsr/dvisirule-pgnum.awk
+/tmp/dsr/dvisirule.lua
 /tmp/dsr/dvisirule.sty
 ```
 
-Now you can install them by
+You can make `dvisirule.sty` by `latex dvisirule.ins` too.
+`dvisirule.lua` needs no compilation. `make test` runs the regression
+tests under `tests/`.
+
+### Linux and others
 
 ```
 $ make InstallBase=/tmp/dsr/texmf-dist install
@@ -64,27 +60,36 @@ $ make InstallBase=/tmp/dsr/texmf-dist install
 Here `${InstallBase}` is a make-variable which is referred by other make-variables.
 
 ```
-InstallBin ?= ${InstallBase}/bin
-InstallLib ?= ${InstallBase}/lib
-InstallSty ?= ${InstallBase}/lib/texinputs
+InstallSty    ?= ${InstallBase}/tex/latex/dvisirule
+InstallScript ?= ${InstallBase}/scripts/dvisirule
+InstallBin    ?= ${InstallBase}/bin
 ```
 
 and the files will be installed to these dirs.
 
 ```
-${InstallBin}/dvisirule
-
-${InstallLib}/dvisirule-bin
-${InstallLib}/dvisirule-expg.mk
-${InstallLib}/dvisirule-marker.awk
-${InstallLib}/dvisirule-pgnum.awk
-
 ${InstallSty}/dvisirule.sty
+${InstallScript}/dvisirule.lua
+${InstallBin}/dvisirule -> ${InstallScript}/dvisirule.lua
 ```
 
-Please note that these installed dirs have to be recognized by
-`Kpathsea` since the main `sh` script `dvisirule` searches these
-sub-files by `kpsewhich(1)`.
+`${InstallBin}/dvisirule` is a symbolic link to the script. Put it in
+`$PATH`, or make the link in a directory in `$PATH`, such as the `bin`
+directory of TeX Live. Run `mktexlsr` (`texhash`) if needed.
+
+### Windows (TeX Live)
+
+Copy the files as below, then run `mktexlsr`.
+
+```
+dvisirule.sty -> texmf-local\tex\latex\dvisirule\
+dvisirule.lua -> texmf-local\scripts\dvisirule\
+```
+
+Now you can run it by `runscript dvisirule a.dvi a.dvi`.
+To run it simply by `dvisirule`, copy `runscript.exe` in the `bin`
+directory of TeX Live (e.g. `bin\windows`) to `dvisirule.exe` in the
+same directory. Of course, `texlua path\to\dvisirule.lua` works too.
 
 
 ## Usage
@@ -102,29 +107,34 @@ and then
 
 ```
 $ latex a.tex
-$ cp -p a.dvi a.dvi.save
-$ dvisirule a.dvi a-si.dvi
-$ mv a-si.dvi a.dvi
+$ dvisirule a.dvi a.dvi
+$ dvipdfmx a.dvi
 ```
+
+The output file can be the same as the input file. When the DVI contains
+no `sitabular`, the output is a copy of the input, so you can run
+`dvisirule` unconditionally. `dvisirule -h` shows the options.
 
 For more details, refer to `dvisirule.pdf` and other source files.
 
 
+## Changes in v3.0
+
+- `dvisirule` is rewritten in texlua, and runs on Windows too.
+  `sh`, `awk`, `make`, `dvitype`, `dviselect`, `dviconcat` and the C
+  program (`dvisirule-bin`) are not used anymore.
+- `.sirule` file is not written nor read anymore.
+- The options of v2.x (`-j`, `-t`, `-c`, `-s` and `-l`) are accepted and
+  ignored. The environment variables `DVITYPE`, `DVISELECT`, `DVICONCAT`
+  and `TMPDIR` are not used.
+- A color pushed in the previous page is kept for the rules. v2.x drew
+  them in black.
+- The files are installed in the TDS layout.
+
+
 ## Supported TeX Distribution
 
-Basically I am a Linux / TeXLive user, and `dvisirule` is developed
-and tested on TeXLive 2019 (Don't blame me for my laziness. I know the
-version is old), and on Debian.
-So I guess `dvisirule` will work well on Linux / TeXLive.
-
-I have tried Linux / MiKTeX 22.8.28 too and `dvisirule` succeded with
-a simple installation test.
-I used `make -s DVISELECT=/brabra/dviselect DVICONCAT=/.../dviconcat`.
-But I am not sure MS-Windows users would success, particularly some
-executables including some scripts and a binary.
-Someone said that Perl script is the best solution to run on both of
-linux and windows. But I am not a Perl user (Ok, you can blame me for
-my laziness).
-
-If anyone contributes some scripts which are Windows-capable, I would
-gladly review and merge into this pkg.
+`dvisirule` is developed and tested on TeX Live 2023, on Linux.
+It requires texlua of LuaTeX 1.10 or later (TeX Live 2019 or later).
+The pTeX/upTeX fonts (JFM) are supported experimentally, and the
+vertical writing is not supported.
