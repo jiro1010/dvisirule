@@ -57,7 +57,7 @@ install: ${Runtime}
 test: d = $(abspath ${Dir})
 test: ${Runtime}
 	cd tests && STYDIR=${d} ./run.sh -c ${d}/${Name} -e expected
-	cd tests && STYDIR=${d} ./cli.sh ${d}/${Name} ${d}
+	cd tests && STYDIR=${d} ./cli.sh ${CURDIR}/${Name}.lua
 
 ########################################
 

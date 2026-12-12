@@ -2,10 +2,13 @@
 #
 # Regression tests for dvisirule.
 #
-# run.sh [-c command] [-o dump-dir] [-e expected-dir] [case ...]
+# run.sh [-c command] [-o dump-dir] [-e expected-dir] [-k dvi-dir]
+#        [-d dvi-dir] [case ...]
 #   -c command       the dvisirule command to test (default: dvisirule)
 #   -o dump-dir      store the dumps (<case>.dump) of the outputs there
 #   -e expected-dir  compare the dumps with <expected-dir>/<case>.dump
+#   -k dvi-dir       keep the compiled <case>.dvi (and .sirule) there
+#   -d dvi-dir       use <case>.dvi (and .sirule) there instead of latex
 #   case             names of tests/cases/*.tex (default: all)
 #
 # Environment:
@@ -13,6 +16,7 @@
 #
 # For each case: latex, then dvisirule, then checks
 #   - exit status 0 and the output file exists
+#   - dvitype accepts the output (page links, postamble and others)
 #   - the number of pages is kept
 #   - no "sirule" special is left
 #   - the output draws at least as many rules as the input
@@ -21,6 +25,10 @@
 # To compare two implementations on the same machine:
 #   run.sh -c /path/to/old/dvisirule -o /tmp/old
 #   run.sh -c /path/to/new/dvisirule -e /tmp/old
+# When they need different dvisirule.sty (v2.x needs .sirule), compile
+# once and give the same DVIs to both:
+#   STYDIR=old-sty-dir run.sh -c old -o /tmp/old -k /tmp/dvi
+#   run.sh -c new -e /tmp/old -d /tmp/dvi
 # Note that the expected dumps under tests/expected depend on the TeX Live
 # version (fonts, papersize specials and others).
 
@@ -30,13 +38,17 @@ here=$(cd "$(dirname "$0")" && pwd)
 cmd=dvisirule
 dumpdir=""
 expdir=""
-while getopts c:o:e: i
+keepdir=""
+dvidir=""
+while getopts c:o:e:k:d: i
 do
 	case $i in
 	c)	cmd="$OPTARG";;
 	o)	dumpdir="$OPTARG";;
 	e)	expdir="$OPTARG";;
-	*)	sed -n '3,9p' "$0" 1>&2; exit 1;;
+	k)	keepdir="$OPTARG";;
+	d)	dvidir="$OPTARG";;
+	*)	sed -n '3,12p' "$0" 1>&2; exit 1;;
 	esac
 done
 shift $(($OPTIND - 1))
@@ -47,6 +59,8 @@ case "$cmd" in
 esac
 test -n "$dumpdir" && mkdir -p "$dumpdir" && dumpdir=$(cd "$dumpdir" && pwd)
 test -n "$expdir" && expdir=$(cd "$expdir" && pwd)
+test -n "$keepdir" && mkdir -p "$keepdir" && keepdir=$(cd "$keepdir" && pwd)
+test -n "$dvidir" && dvidir=$(cd "$dvidir" && pwd)
 
 if [ $# -eq 0 ]
 then
@@ -72,10 +86,22 @@ fail() # case msg...
 
 for c in "$@"
 do
-	cp "$here/cases/$c.tex" .
-	if ! latex -interaction=nonstopmode -halt-on-error "$c.tex" > "$c.latex.log" 2>&1
+	if [ -n "$dvidir" ]
 	then
-		fail $c latex; tail -5 "$c.latex.log"; continue
+		cp "$dvidir/$c.dvi" .
+		test ! -e "$dvidir/$c.sirule" || cp "$dvidir/$c.sirule" .
+	else
+		cp "$here/cases/$c.tex" .
+		if ! latex -interaction=nonstopmode -halt-on-error "$c.tex" \
+			> "$c.latex.log" 2>&1
+		then
+			fail $c latex; tail -5 "$c.latex.log"; continue
+		fi
+		if [ -n "$keepdir" ]
+		then
+			cp "$c.dvi" "$keepdir/"
+			test ! -e "$c.sirule" || cp "$c.sirule" "$keepdir/"
+		fi
 	fi
 	cp -p "$c.dvi" "$c.dvi.save"
 	rc=0
@@ -87,6 +113,13 @@ do
 	if ! cmp -s "$c.dvi" "$c.dvi.save"
 	then
 		fail $c "the input file was modified"; continue
+	fi
+	if ! dvitype "$c-si.dvi" > "$c.dvitype" 2>&1 ||
+	   grep -q -e 'Bad DVI' -e 'should be' "$c.dvitype"
+	then
+		fail $c "dvitype rejects the output"
+		grep -e 'Bad DVI' -e 'should be' "$c.dvitype" | head -5
+		continue
 	fi
 	$dump "$c.dvi" > "$c.in.dump"
 	if ! $dump "$c-si.dvi" > "$c.dump" 2> "$c.dump.err"

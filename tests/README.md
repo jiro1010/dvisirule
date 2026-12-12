@@ -4,9 +4,9 @@
 |---|---|
 | `dvidump.lua` | dumps a DVI as a canonical list of drawing events (texlua) |
 | `run.sh` | regression tests: latex -> dvisirule -> checks / dump comparison |
-| `cli.sh` | command line tests of the sh version, by `sh` and `bash` |
+| `cli.sh` | command line tests of the texlua version (v3.x) |
 | `cases/*.tex` | test documents |
-| `expected/*.dump` | dumps of the bug-fixed sh version (v2.3) |
+| `expected/*.dump` | expected dumps (identical between v2.3 and v3.0) |
 
 ## dvidump.lua
 
@@ -45,14 +45,21 @@ since dvisirule exists to change it.
 ## Usage
 
 ```
-# test the sh version
-STYDIR=/path/to/sty ./run.sh -c "/path/to/dvisirule" -e expected
-STYDIR=/path/to/sty ./cli.sh /path/to/dvisirule /path/to/libdir
+# test dvisirule.lua
+STYDIR=/path/to/sty ./run.sh -c /path/to/dvisirule.lua -e expected
+STYDIR=/path/to/sty ./cli.sh /path/to/dvisirule.lua
 
 # compare two implementations on the same machine
 STYDIR=... ./run.sh -c old-dvisirule -o /tmp/old
 STYDIR=... ./run.sh -c new-dvisirule -e /tmp/old
+
+# v2.x needs .sirule, which dvisirule.sty of v3.x does not write.
+# compile by the old sty once, and give the same DVIs to both.
+STYDIR=old-sty-dir ./run.sh -c old-dvisirule -o /tmp/old -k /tmp/dvi
+./run.sh -c /path/to/dvisirule.lua -e /tmp/old -d /tmp/dvi
 ```
+
+`make test` in the top directory runs both `run.sh` and `cli.sh`.
 
 `-c` takes a single command; wrap options in a small script when needed.
 
