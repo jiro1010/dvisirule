@@ -48,9 +48,18 @@ install: ${Runtime}
 
 .PHONY: test
 test: d = $(abspath ${Dir})
-test: ${Runtime}
+test: ${Runtime} check-version
 	cd tests && STYDIR=${d} ./run.sh -c ${d}/${Name}.lua -e expected
 	cd tests && STYDIR=${d} ./cli.sh ${d}/${Name}.lua
+
+.PHONY: check-version
+# ${Name}.dtx and ${Name}.lua must have the same version and date
+check-version:
+	dtx=$$(sed -n -e 's|^%<package>\[\([0-9/]*\) \(v[^ ]*\) ${Name}\]$$|\2 (\1)|p' \
+		${Name}.dtx); \
+	lua=$$(texlua ${Name}.lua -V | sed -e 's/^${Name} //'); \
+	test "$$dtx" = "$$lua" || \
+	{ echo "${Name}.dtx '$$dtx' and ${Name}.lua '$$lua' differ" 1>&2; exit 1; }
 
 ########################################
 
