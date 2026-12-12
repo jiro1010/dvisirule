@@ -1,0 +1,14 @@
+% a color pushed on page 1 is still in effect on page 2, where a
+% sitabular without \arrayrulecolor draws its rules in that color.
+% v2.x handled each page separately and lost the color (drew in black).
+\documentclass{article}
+\usepackage[table]{xcolor}
+\usepackage{dvisirule}
+\begin{document}
+\rowcolors{1}{}{gray!30}
+\begingroup\color{blue}
+page one
+\newpage
+\begin{sitabular}{|c|c|}\hline a&b\\\hline c&d\\\hline\end{sitabular}
+\endgroup
+\end{document}

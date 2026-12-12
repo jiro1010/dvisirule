@@ -6,7 +6,7 @@
 | `run.sh` | regression tests: latex -> dvisirule -> checks / dump comparison |
 | `cli.sh` | command line tests of the texlua version (v3.x) |
 | `cases/*.tex` | test documents |
-| `expected/*.dump` | expected dumps (identical between v2.3 and v3.0) |
+| `expected/*.dump` | expected dumps (identical between v2.3 and v3.0, except `crosspage`) |
 
 ## dvidump.lua
 
@@ -40,6 +40,7 @@ since dvisirule exists to change it.
 | `notable` | empty `.sirule`: the output is a copy of the input |
 | `t_demo` | the demo in the package (without `fonts.tex`) |
 | `longtable` | `silongtable` across 3 pages |
+| `crosspage` | a color pushed in the previous page is kept (v2.x drew the rules in black, so v2.x fails this case) |
 | `nested` | `sitabular` in `sitabular` |
 
 ## Usage
