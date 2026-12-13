@@ -25,7 +25,7 @@
 -- markers are replaced by NOP.  Everything is done in a single pass by
 -- texlua, without any external command.
 
-local VERSION = "v3.0"
+local VERSION = "v3.1"
 local DATE = "2026/12/18"
 local me = "dvisirule"
 
