@@ -134,7 +134,7 @@ For more details, refer to `dvisirule.pdf` and other source files.
 
 ## Supported TeX Distribution
 
-`dvisirule` is developed and tested on TeX Live 2023, on Linux.
+`dvisirule` is developed and tested on TeX Live 2026, on Linux.
 It requires texlua of LuaTeX 1.10 or later (TeX Live 2019 or later).
 The pTeX/upTeX fonts (JFM) are supported experimentally, and the
 vertical writing is not supported.

@@ -64,7 +64,7 @@ STYDIR=old-sty-dir ./run.sh -c old-dvisirule -o /tmp/old -k /tmp/dvi
 
 `-c` takes a single command; wrap options in a small script when needed.
 
-`expected/` was made on TeX Live 2023 (Debian).  Some lines (fonts,
+`expected/` was made on TeX Live 2026.  Some lines (fonts,
 `papersize` and backend specials) depend on the TeX Live version, so on
 another version regenerate them with the old implementation first and
 compare the new one against those.
