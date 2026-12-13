@@ -20,15 +20,15 @@ One event per line, in drawing order:
 page <n>
 c <font>@<size> <code> <h> <v> <color>     character
 r <h> <v> <height> <width> <color>         rule (only if visible)
-x <h> <v> <special>                        non-color special
+x <h> <v> <special>                        non-color, non-empty special
 ```
 
 `<color>` is the top of the color stack (`color push ...` / `pdf:bcolor ...`,
 `-` for the default).  Positions are computed from the TFM widths, exactly
-as `dvitype` does.  Byte offsets, font numbers, NOPs and how the movements
-are encoded are not part of the output, so two DVI files drawing the same
-things in the same order give the same dump.  The drawing order matters,
-since dvisirule exists to change it.
+as `dvitype` does.  Byte offsets, font numbers, NOPs, empty specials and
+how the movements are encoded are not part of the output, so two DVI files
+drawing the same things in the same order give the same dump.  The drawing
+order matters, since dvisirule exists to change it.
 
 ## Test cases
 

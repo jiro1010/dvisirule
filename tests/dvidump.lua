@@ -7,12 +7,12 @@
 --   page <n>
 --   c <font>@<size> <code> <h> <v> <color>      character
 --   r <h> <v> <height> <width> <color>          rule (only if visible)
---   x <h> <v> <special>                         non-color special
+--   x <h> <v> <special>                         non-color, non-empty special
 -- <color> is the top of the color stack ("-" = default).  The color stack
 -- is carried across pages (dvips semantics).  Byte offsets, font numbers,
--- NOPs and the encoding of movements are deliberately not part of the
--- output, so two DVI files that draw the same thing in the same order
--- produce the same dump.
+-- NOPs, empty specials and the encoding of movements are deliberately not
+-- part of the output, so two DVI files that draw the same thing in the
+-- same order produce the same dump.
 
 kpse.set_program_name("texlua")
 local unpack = string.unpack
@@ -88,7 +88,11 @@ end
 
 local function special(s, h, v)
   local t = s:gsub("^%s+", "")
-  if t:match("^color push") or t:match("^pdf:bcolor") then
+  if t == "" then
+    -- an empty special does nothing, and its presence depends on the
+    -- LaTeX version (e.g. TeX Live 2026 emits one in the longtable case)
+    return
+  elseif t:match("^color push") or t:match("^pdf:bcolor") then
     colors[#colors + 1] = t:gsub("%s+", " ")
   elseif t:match("^color pop") or t:match("^pdf:ecolor") then
     colors[#colors] = nil
