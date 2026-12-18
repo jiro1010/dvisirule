@@ -23,7 +23,7 @@ Tgt = ${Pdf} ${Runtime}
 Dtx = ${Name}.dtx
 
 HelpTxt = ${Dir}/help.txt
-Fig = demo
+Fig = dvisirule-demo
 FigPdf = $(addprefix ${Dir}/, $(addsuffix .pdf, ${Fig}))
 FigTex = $(addprefix ${Dir}/, $(addsuffix print.tex, ${Fig}))
 
@@ -88,7 +88,7 @@ ${FigPdf}: ${Dir}/%.pdf: ${CURDIR}/%.tex ${Runtime}
 	${PDFCROP} ${bname}-si.pdf $@
 	ebb -O $@ > ${Dir}/${bname}.bb
 
-${FigTex}: demo.tex
+${FigTex}: dvisirule-demo.tex
 	sed -n -e '/definecolor/,/hskip0pt/p' $< |\
 	egrep -v '(hfill|hskip)' > $@
 
