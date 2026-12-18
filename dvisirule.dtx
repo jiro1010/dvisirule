@@ -21,7 +21,7 @@
 %<*driver>
 \documentclass[draft]{ltxdoc}
 %
-\input{fonts}
+% \input{fonts}
 \usepackage[dvipdfmx,final]{graphicx}
 \usepackage[final]{listings}
 \lstset{basicstyle=\small\ttfamily,
@@ -156,82 +156,82 @@
 % always see them clearly.
 %
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% \section{Compile \& Install}
-%
-% \subsection{Requirements}
-%
-% \begin{itemize}
-% \item |texlua| (\LuaTeX\ 1.10 or later, TeX Live 2019 or later).
-%   Nothing else is required. No C compiler, |sh|, |awk|, |make| or
-%   other DVI utilities.
-% \item |xcolor.sty| with |table| option (|colortbl.sty|), if you color
-%   the rows. |hhline.sty| and |longtable.sty| are supported if loaded.
-% \end{itemize}
-%
-% \subsection{Compile}
-%
-% \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% $ make -s Dir=/tmp/dsr
-% \end{lstlisting}
-%
-% Then you will get these files (and this document).
-%
-% \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% /tmp/dsr/dvisirule.lua
-% /tmp/dsr/dvisirule.sty
-% \end{lstlisting}
-%
-% You can make |dvisirule.sty| by |latex dvisirule.ins| too.
-% |dvisirule.lua| needs no compilation.
-% |make test| runs the regression tests under |tests/|.
-%
-% \subsection{Install on Linux and others}
-%
-% \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% $ make InstallBase=/tmp/dsr/texmf-dist install
-% \end{lstlisting}
-%
-% Here |${InstallBase}| is a make-variable which is referred by other
-% make-variables.
-%
-% \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% InstallSty    ?= ${InstallBase}/tex/latex/dvisirule
-% InstallScript ?= ${InstallBase}/scripts/dvisirule
-% InstallBin    ?= ${InstallBase}/bin
-% \end{lstlisting}
-%
-% and the files will be installed to these dirs.
-%
-% \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% ${InstallSty}/dvisirule.sty
-% ${InstallScript}/dvisirule.lua
-% ${InstallBin}/dvisirule -> ${InstallScript}/dvisirule.lua
-% \end{lstlisting}
-%
-% |${InstallBin}/dvisirule| is a symbolic link to the script. Put it
-% in |$PATH|, or make the link in a directory in |$PATH|, such as the
-% |bin| directory of TeX Live. Run |mktexlsr| (|texhash|) if needed.
-%
-% \subsection{Install on Windows (TeX Live)}
-%
-% Copy the files as below, then run |mktexlsr|.
-%
-% \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% dvisirule.sty -> texmf-local\tex\latex\dvisirule\
-% dvisirule.lua -> texmf-local\scripts\dvisirule\
-% \end{lstlisting}
-%
-% Now you can run it by
-%
-% \begin{lstlisting}[gobble=2,xleftmargin=1em]
-% > runscript dvisirule a.dvi a.dvi
-% \end{lstlisting}
-%
-% To run it simply by |dvisirule|, copy |runscript.exe| in the |bin|
-% directory of TeX Live (e.g. |bin\windows|) to |dvisirule.exe| in the
-% same directory. |runscript| finds |dvisirule.lua| by Kpathsea and
-% runs it by |texlua|. Of course, |texlua path\to\dvisirule.lua| works
-% too.
+%^^A \section{Compile \& Install}
+%^^A
+%^^A \subsection{Requirements}
+%^^A
+%^^A \begin{itemize}
+%^^A \item |texlua| (\LuaTeX\ 1.10 or later, TeX Live 2019 or later).
+%^^A   Nothing else is required. No C compiler, |sh|, |awk|, |make| or
+%^^A   other DVI utilities.
+%^^A \item |xcolor.sty| with |table| option (|colortbl.sty|), if you color
+%^^A   the rows. |hhline.sty| and |longtable.sty| are supported if loaded.
+%^^A \end{itemize}
+%^^A
+%^^A \subsection{Compile}
+%^^A
+%^^A \begin{lstlisting}[gobble=2,xleftmargin=1em]
+%^^A $ make -s Dir=/tmp/dsr
+%^^A \end{lstlisting}
+%^^A
+%^^A Then you will get these files (and this document).
+%^^A
+%^^A \begin{lstlisting}[gobble=2,xleftmargin=1em]
+%^^A /tmp/dsr/dvisirule.lua
+%^^A /tmp/dsr/dvisirule.sty
+%^^A \end{lstlisting}
+%^^A
+%^^A You can make |dvisirule.sty| by |latex dvisirule.ins| too.
+%^^A |dvisirule.lua| needs no compilation.
+%^^A |make test| runs the regression tests under |tests/|.
+%^^A
+%^^A \subsection{Install on Linux and others}
+%^^A
+%^^A \begin{lstlisting}[gobble=2,xleftmargin=1em]
+%^^A $ make InstallBase=/tmp/dsr/texmf-dist install
+%^^A \end{lstlisting}
+%^^A
+%^^A Here |${InstallBase}| is a make-variable which is referred by other
+%^^A make-variables.
+%^^A
+%^^A \begin{lstlisting}[gobble=2,xleftmargin=1em]
+%^^A InstallSty    ?= ${InstallBase}/tex/latex/dvisirule
+%^^A InstallScript ?= ${InstallBase}/scripts/dvisirule
+%^^A InstallBin    ?= ${InstallBase}/bin
+%^^A \end{lstlisting}
+%^^A
+%^^A and the files will be installed to these dirs.
+%^^A
+%^^A \begin{lstlisting}[gobble=2,xleftmargin=1em]
+%^^A ${InstallSty}/dvisirule.sty
+%^^A ${InstallScript}/dvisirule.lua
+%^^A ${InstallBin}/dvisirule -> ${InstallScript}/dvisirule.lua
+%^^A \end{lstlisting}
+%^^A
+%^^A |${InstallBin}/dvisirule| is a symbolic link to the script. Put it
+%^^A in |$PATH|, or make the link in a directory in |$PATH|, such as the
+%^^A |bin| directory of TeX Live. Run |mktexlsr| (|texhash|) if needed.
+%^^A
+%^^A \subsection{Install on Windows (TeX Live)}
+%^^A
+%^^A Copy the files as below, then run |mktexlsr|.
+%^^A
+%^^A \begin{lstlisting}[gobble=2,xleftmargin=1em]
+%^^A dvisirule.sty -> texmf-local\tex\latex\dvisirule\
+%^^A dvisirule.lua -> texmf-local\scripts\dvisirule\
+%^^A \end{lstlisting}
+%^^A
+%^^A Now you can run it by
+%^^A
+%^^A \begin{lstlisting}[gobble=2,xleftmargin=1em]
+%^^A > runscript dvisirule a.dvi a.dvi
+%^^A \end{lstlisting}
+%^^A
+%^^A To run it simply by |dvisirule|, copy |runscript.exe| in the |bin|
+%^^A directory of TeX Live (e.g. |bin\windows|) to |dvisirule.exe| in the
+%^^A same directory. |runscript| finds |dvisirule.lua| by Kpathsea and
+%^^A runs it by |texlua|. Of course, |texlua path\to\dvisirule.lua| works
+%^^A too.
 %
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % \section{Usage}
